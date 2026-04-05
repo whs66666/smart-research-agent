@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>智能科研助手 | Smart Research</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <!-- Initialize theme from localStorage before render to prevent FOUC -->
+    <script>
+      (function() {
+        var localTheme = localStorage.getItem('app-theme');
+        if (localTheme === 'dark' || (!localTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Ambient Background Glows (Active only in dark mode) -->
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="glow glow-1"></div>
+      <div class="glow glow-2"></div>
+      <div class="glow glow-3"></div>
+      <div class="grid-overlay"></div>
+    </div>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <div class="title-group">
+          <h1>智能科研助手</h1>
+        </div>
+        <p class="lede">
+          自动检索、智能聚合与对比分析，一键生成带有引用来源的深度文献综述。
+        </p>
+      </div>
+      <button type="button" class="btn ghost icon-btn theme-toggle-btn" id="theme-toggle-btn" title="切换主题">
+        <!-- Default icon will be replaced by JS -->
+        <svg viewBox="0 0 24 24" fill="none" class="theme-icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+      </button>
+    </header>
+
+    <main class="wrap main-grid">
+      <section class="panel panel-form" aria-labelledby="form-title">
+        <div class="panel-header">
+          <h2 id="form-title">研究配置</h2>
+        </div>
+        
+        <form id="research-form" class="stack">
+          <label class="field">
+            <span class="label">研究主题 / Keywords</span>
+            <div class="input-wrap">
+              <textarea
+                id="topic"
+                name="topic"
+                rows="3"
+                required
+                placeholder="例如：Generative AI text-to-video architectures"
+              ></textarea>
+            </div>
+            <span class="hint">建议使用英文关键词以提高 arXiv 检索的准确率。</span>
+          </label>
+
+          <div class="field row">
+            <label class="label" for="provider">思维引擎模型</label>
+            <div class="select-wrapper">
+              <select id="provider" name="provider">
+                <option value="openai">OpenAI (GPT-4o)</option>
+                <option value="anthropic">Anthropic (Claude 3.5 Sonnet)</option>
+                <option value="minimax">MiniMax (2.7)</option>
+              </select>
+              <div class="select-arrow"></div>
+            </div>
+          </div>
+
+          <label class="check custom-checkbox">
+            <input type="checkbox" id="verbose" name="verbose" />
+            <div class="check-box"></div>
+            <span>深度调试模式（显示 Agent 推演与工具调用日志）</span>
+          </label>
+
+          <button type="submit" class="btn primary magic-btn" id="submit-btn">
+            生成分析报告
+          </button>
+        </form>
+
+        <div id="status-bar" class="status-bar hidden" role="status" aria-live="polite">
+          <div class="spinner magic-spinner-core"></div>
+          <div class="status-content">
+            <span id="status-text" class="status-detail">正在初始化思维链与检索引擎…</span>
+          </div>
+        </div>
+        
+        <div id="error-box" class="error-box hidden">
+          <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <span id="error-text"></span>
+        </div>
+      </section>
+
+      <section class="panel panel-results hidden" id="results" aria-live="polite">
+        <div class="panel-header result-header">
+          <h2>输出看板</h2>
+          <button type="button" class="btn ghost icon-btn layout-toggle-btn" id="layout-toggle-btn" title="切换视图配置">
+            <svg viewBox="0 0 24 24" fill="none" class="layout-icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+            <span id="layout-toggle-text">下置视图</span>
+          </button>
+        </div>
+
+        <details class="accordion clean-accordion glass-accordion" id="indexed-wrap">
+          <summary>
+            <span>文献知识库库索引清单 (Grounded Sources)</span>
+            <span class="accordion-arrow"></span>
+          </summary>
+          <pre id="indexed" class="mono-block light-mono"></pre>
+        </details>
+
+        <article class="result-block">
+          <div class="block-title">
+            <span class="step-badge">Phase 1</span>
+            <h3>执行摘要 (Executive Summary)</h3>
+          </div>
+          <div id="agent-md" class="prose"></div>
+          
+          <div class="debug-wrap hidden" id="debug-title-wrap">
+            <h4 class="debug-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="console-icon"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+              推理过程日志
+            </h4>
+            <pre id="agent-debug" class="mono-block terminal"></pre>
+          </div>
+        </article>
+
+        <hr class="divider"/>
+
+        <article class="result-block focus-block">
+          <div class="block-title">
+            <span class="step-badge primary">Phase 2</span>
+            <h3>内容对比与综述报告 (Final Report)</h3>
+          </div>
+          <div id="report-md" class="prose"></div>
+        </article>
+
+        <div class="action-footer">
+          <button type="button" class="btn outline ghost" id="download-btn">
+            <svg viewBox="0 0 24 24" fill="none" class="download-icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            导出 Markdown
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer wrap">
+      <div class="footer-inner">
+        <p>系统提示：请于 <code>.env</code> 中配置相应的大模型密钥。</p>
+        <p class="muted-text">Powered by LangGraph</p>
+      </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+    <script src="/static/app.js" type="module"></script>
+  </body>
+</html>
